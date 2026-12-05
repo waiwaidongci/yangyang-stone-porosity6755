@@ -1,0 +1,49 @@
+{
+  "bag_id": "baoshui-a23-bag-07",
+  "name": "饱水复验袋 A23-07（残签瓶片配对）",
+  "threshold": 3.5,
+  "description": "饱水瓶签泡花后的交班演练：6 瓶 6 片，残签候选图存在两个整袋完美配对；并发的签收与晚到认瓶记录按确认时间重放。",
+  "bottles": [
+    {"id": "B-01", "measured": 19.7},
+    {"id": "B-02", "measured": 29.3},
+    {"id": "B-03", "measured": 17.5},
+    {"id": "B-04", "measured": 25.8},
+    {"id": "B-05", "measured": 33.3},
+    {"id": "B-06", "measured": 26.1}
+  ],
+  "slices": [
+    {"id": "P-01", "estimate": 34.3},
+    {"id": "P-02", "estimate": 31.7},
+    {"id": "P-03", "estimate": 23.3},
+    {"id": "P-04", "estimate": 25.9},
+    {"id": "P-05", "estimate": 25.0},
+    {"id": "P-06", "estimate": 23.9}
+  ],
+  "labels": {
+    "B-01": ["P-03"],
+    "B-02": ["P-04"],
+    "B-03": ["P-05", "P-06"],
+    "B-04": ["P-02", "P-05", "P-06"],
+    "B-05": ["P-01", "P-02", "P-03", "P-06"],
+    "B-06": ["P-02"]
+  },
+  "events": [
+    {
+      "event_id": "SO-0701",
+      "kind": "signoff",
+      "slice_ids": ["P-02"],
+      "confirmed_at": "2026-12-05T09:05:00+08:00",
+      "seq": 2,
+      "note": "浇灌班已签收 P-02；该事件先到达录入端，确认时间晚于晚到的认瓶记录。"
+    },
+    {
+      "event_id": "RB-0702",
+      "kind": "recognition",
+      "bottle_id": "B-03",
+      "candidates": ["P-05"],
+      "confirmed_at": "2026-12-05T09:02:00+08:00",
+      "seq": 1,
+      "note": "晚到的认瓶记录：B-03 残签复核后候选由 [P-05,P-06] 收窄为 [P-05]。"
+    }
+  ]
+}

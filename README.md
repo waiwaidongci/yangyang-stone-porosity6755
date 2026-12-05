@@ -45,6 +45,26 @@ curl --fail http://127.0.0.1:18262/api/auth/login \
 
 批准后可从 `GET /api/runs/{id}/release/work-plan` 获取分流后的交班计划。下游可按 `mode=all|routine|review` 筛选，并以 `limit` 和 `offset` 分页。每次分页都返回发布批次 SHA-256。
 
+## 残签瓶片配对交班
+
+饱水复验岗的瓶签泡花后，每瓶只能认出几个可能的片号。`backend/src/domain/bottle_handoff.py` 把这套交接口径实现为纯标准库引擎，并通过 `/api/bottle-bags` 提供状态化工作流（迁移 `003_bottle_handoff.sql`）：
+
+- 建袋时提交 `bottles[{id,measured}]`（瓶上实测值）、`slices[{id,estimate}]`（获批堆叠模型估值，可取自已批准 run 的 `artifact.records`）与 `labels{bottle_id:[slice_id,...]}`（残签候选）。
+- 整袋按残签一瓶配一片；候选图无完美匹配时 `handoff.status=halted_unmatchable`，按规停交并回读未匹配瓶。
+- 在“整袋无论怎么配，所选片的堆叠估值对瓶实测值 MAE ≤ 3.5（含边界）”的稳健约束下，精确枚举片组、挑片数最多的一组；`GET /api/bottle-bags/{id}/handoff` 回读 `selected_slice_ids` 与 `worst_pairing`（使 MAE 最大的那次完整配对及逐对误差）。
+- `POST /api/bottle-bags/{id}/recognitions`（analyst）追加认瓶记录，晚到记录以交集收窄候选范围；`POST /api/bottle-bags/{id}/sign-offs`（reviewer）签收片号，已签收片在之后每次重挑中作为钉选保留，即使最大组数因此变少。
+- 签收与认瓶并发时按事件 `confirmed_at`（及 `seq`、到达次序）线性化重放；事件支持 `event_id` 幂等。所有写动作写审计。
+
+完整规则映射、算法与接口见 [`backend/docs/bottle-handoff-rules.md`](backend/docs/bottle-handoff-rules.md)。不依赖数据库可直接求解：
+
+```bash
+cd backend
+python -m src.domain.bottle_handoff --input fixtures/bottle-bag-demo.json
+python -m pytest tests/test_bottle_handoff.py -q
+```
+
+`SEED_DEMO=true` 启动时会经 `scripts/seed_demo.py` 连带装载 `fixtures/bottle-bag-demo.json` 演示袋（也可 `docker compose exec -T backend python -m scripts.seed_bottle_handoff` 单独重跑，按袋名幂等）。
+
 ## 观测与算法
 
 每行均需提供批次内唯一的 `id`。范围、参数默认值和错误由 `/api/workflow` 与 API 共同约束。
@@ -61,8 +81,9 @@ curl --fail http://127.0.0.1:18262/api/auth/login \
 
 ## 源码
 
-- `backend/src/domain/` 定义观测、算法、复核门槛和样本。
+- `backend/src/domain/` 定义观测、算法、复核门槛、样本与残签瓶片配对引擎 `bottle_handoff.py`。
 - `backend/src/routes/`、`schemas/`、`services/`、`models/` 分别处理 HTTP、数据结构、业务和查询。
+- `backend/tests/` 为 pytest 套件：`test_bottle_handoff.py` 纯领域（含暴力 oracle 对拍），`test_bottle_handoff_api.py` 需 `BOTTLE_TEST_DATABASE_URL`。
 - `backend/src/worker.py` 执行后台任务。PostgreSQL 保存队列和领取租约，Redis 加速唤醒并执行请求配额。
 - `backend/migrations/` 保存数据库约束。角色、作业状态及审核枚举同时见 `backend/src/enums.py`。
 
